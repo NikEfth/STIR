@@ -246,8 +246,9 @@ PETSIRDInfo::PETSIRDInfo(shared_ptr<const petsird::Header> header_sptr, std::str
   std::set<float> unique_dim1_values, unique_dim2_values, unique_dim3_values;
   std::set<float> unique_tof_resolutions;
 
+  float intrinsic_tilt = _PI / 2; // just default value, will change later.
   int rotation_axis = -1;
-  float radius = 0;
+  float radius = 0.f;
   int radius_indx = -1;
   figure_out_scanner_blocks_and_rotation_axis(
       unique_dim1_values, unique_dim2_values, unique_dim3_values, radius, radius_indx, rotation_axis);
@@ -261,6 +262,7 @@ PETSIRDInfo::PETSIRDInfo(shared_ptr<const petsird::Header> header_sptr, std::str
   for (uint32_t module = 0; module < 1; module++)
     {
       auto box = petsird_helpers::geometry::get_detecting_box(get_petsird_scanner_info(), module, expanded_detection_bin);
+
       petsird::Coordinate front{ { 0.F, 0.F, 0.F } };
       petsird::Coordinate back{ { 0.F, 0.F, 0.F } };
       for (int i = 0; i < 4; ++i)
@@ -270,6 +272,11 @@ PETSIRDInfo::PETSIRDInfo(shared_ptr<const petsird::Header> header_sptr, std::str
         }
       front.c /= 4.F;
       back.c /= 4.F;
+
+      const float dx = 0.5F * (front.c[0] + back.c[0]) - centre.c[0];
+      const float dy = 0.5F * (front.c[1] + back.c[1]) - centre.c[1];
+
+      intrinsic_tilt = std::atan2(dx, -dy); // zero along -y
 
       const auto axis = back.c - front.c;
       const float crystal_length = my_norm(axis);
@@ -451,7 +458,7 @@ PETSIRDInfo::PETSIRDInfo(shared_ptr<const petsird::Header> header_sptr, std::str
                       // bin_size_v
                       radius < 140 ? element_vertical_spacing[0] / 2 : element_vertical_spacing[0], // * 10.f,, // * 10.f,
                       /*intrinsic_tilt_v*/
-                      0.f,
+                      intrinsic_tilt,
                       /*num_axial_blocks_per_bucket_v */
                       blocks_per_bucket_axial,
                       /*num_transaxial_blocks_per_bucket_v*/
@@ -499,7 +506,7 @@ PETSIRDInfo::PETSIRDInfo(shared_ptr<const petsird::Header> header_sptr, std::str
                       // bin_size_v
                       radius < 140 ? element_vertical_spacing[0] / 2 : element_vertical_spacing[0], // * 10.f,
                       /*intrinsic_tilt_v*/
-                      0.f,
+                      intrinsic_tilt,
                       /*num_axial_blocks_per_bucket_v */
                       forced_axial_buckets,
                       /*num_transaxial_blocks_per_bucket_v*/
